@@ -134,6 +134,7 @@ details.acc[open] summary .chev{transform:rotate(180deg)}
 select.sel{font-size:14px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .note{font-size:14px;color:var(--mut);line-height:1.65;max-width:66ch;margin:14px 0 0}
 .confirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border-radius:12px;background:var(--raise);margin-top:12px;font-size:14px}
+.qtext p{margin:0 0 12px}.qtext p.ask{font-weight:700}.qtext p.item{padding-left:2em;text-indent:-2em}.qtext ul{margin:0 0 14px;padding-left:22px;white-space:normal}.qtext li{margin:0 0 4px}.qt{border-collapse:collapse;width:100%;max-width:460px;margin:0 0 16px;font-size:16px;white-space:normal;font-variant-numeric:tabular-nums}.qt td{padding:6px 10px;border-bottom:1px solid rgba(128,128,128,.3)}.qt td:last-child{text-align:right;white-space:nowrap}.qt tr.tot td{font-weight:700;border-top:2px solid currentColor}
 @media (max-width:560px){.hero-num{font-size:40px}.qtext{font-size:18px}.stats{gap:8px}.stat{padding:12px}.stat b{font-size:20px}.topin{gap:8px}.user .nm{display:none}.cnav button{font-size:14px;padding:7px 8px}.cnav{gap:0}.brand span{display:none}.chart{height:170px}}
 .conf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;line-height:1.45}.conf .mut{color:var(--mut);flex:1 1 240px;min-width:0}</style>
 </head><body><div id="app"></div>
@@ -155,6 +156,26 @@ const FACT=DATA.facts||{};
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
 function fmtX(x){return esc(x).replace(/^(The idea:|Solving it:|Why not the others:|Remember:)/gm,"<b>$1</b>")}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// ---------- question layout ----------
+const AMT="(?:\\$ ?)?\\(?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?\\)?";
+function qTable(rows,foot){return `<table class="qt">`+rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")+(foot?`<tr class="tot"><td>${esc(foot[0])}</td><td>${esc(foot[1])}</td></tr>`:"")+`</table>`}
+function qAsk(t){t=t.trim();if(!t)return"";const p=t.split(/(?<=[.?!:])\s+(?=[A-Z])/);if(p.length<2||t.length<90)return `<p>${esc(t)}</p>`;const last=p.pop();return `<p>${esc(p.join(" "))}</p><p class="ask">${esc(last)}</p>`}
+function qLead(t){return t.trim()?`<p>${esc(t.trim())}</p>`:""}
+function fmtQ(s){
+ // 1) trial balance typed on one line
+ let m=s.match(new RegExp("^([\\s\\S]*?)\\bDebit\\s+Credit\\b([\\s\\S]*?)(?:\\bTotals?\\s+)?("+AMT+")\\s+("+AMT+")(?=\\s+(?:After|If|What|Based|Using|The|Which|How|Compute|Prepare|On|At)\\b)([\\s\\S]*)$"));
+ if(m){const re=new RegExp("\\s*([A-Za-z][^\\d$]*?)\\s*("+AMT+")(?=\\s|$)","y"),body=m[2].trim().replace(/\s*\bTotals?$/,""),rows=[];let x,end=0;while((x=re.exec(body))){rows.push([x[1],x[2]]);end=re.lastIndex}
+  if(rows.length>=4&&end>=body.length)return qLead(m[1])+qTable(rows,["Totals (debit / credit)",m[3]+" / "+m[4]])+qAsk(m[5])}
+ if(s.includes("\n")||s.length<150)return esc(s);
+ // 2) "Name: item $1; item $2; item $3. Question?"
+ m=s.match(/^([^:;]{3,160}:)\s*((?:[^;]+;\s*){2,}[^;]+?\.)\s+([A-Z][\s\S]*)$/);
+ if(m&&!/\(\d\)/.test(m[2])){return qLead(m[1])+`<ul>`+m[2].replace(/\.$/,"").split(/;\s*/).map(i=>`<li>${esc(i)}</li>`).join("")+`</ul>`+qAsk(m[3])}
+ // 3) numbered items (1) (2) (3)
+ if(/\(1\)[\s\S]*\(2\)/.test(s)){const p=s.split(/\s*(?=\(\d\)\s)/);if(p.length>2){const lead=p.shift(),last=p.pop(),k=last.search(/(?<=\.)\s+(?=[A-Z])/);const tail=k>0?last.slice(k):"";p.push(k>0?last.slice(0,k):last);return qLead(lead)+p.map(i=>`<p class="item">${esc(i)}</p>`).join("")+qAsk(tail)}}
+ // 4) "following: Label, $1 Label, $2"
+ m=s.match(new RegExp("^([\\s\\S]*?:)\\s*((?:[A-Z][^$:;?]*?,\\s*\\$[\\d,]+(?:\\.\\d+)?[.;]?\\s+){2,})([\\s\\S]*)$"));
+ if(m){const rows=[...m[2].matchAll(/([A-Z][^$]*?),\s*(\$[\d,]+(?:\.\d+)?)[.;]?\s+/g)].map(x=>[x[1],x[2]]);return qLead(m[1])+qTable(rows)+qAsk(m[3])}
+ return qAsk(s)}
 // ---------- state ----------
 let NAME=null, ST=null, VIEW="home", COURSE=localStorage.getItem("fin_course")||"acg", RUN=null;
 function blank(){return {rev:0,recs:{},cons:{},batch:{},exams:[],retire:3,updated:0}}
@@ -261,7 +282,7 @@ function drillView(){const c=course();if(!RUN||RUN.c!==COURSE){const secs=RUN_SE
  h+=`<div class="btns"><button class="btn" id="b1">Start 10 questions</button><button class="btn ghost" id="b2">Only new concepts</button><button class="btn quiet" id="b3">Review mastered</button></div>`;return h}
  const i=RUN.i;if(i>=RUN.ids.length)return batchDone();const q=QBY[RUN.ids[i]],ans=RUN.ans[i],o=RUN.opts[i];
  let h=`<div class="prog">`+RUN.ids.map((id,j)=>`<i class="${RUN.ans[j]===undefined?(j===i?"cur":""):RUN.ans[j]===QBY[id].a?"ok":"no"}"></i>`).join("")+`</div>`;
- h+=`<div class="qmeta"><span>${esc(SECBY[q.s].name)}</span><span class="num">${i+1} of ${RUN.ids.length}</span></div><p class="qtext">${esc(q.q)}</p><div class="opts">`;
+ h+=`<div class="qmeta"><span>${esc(SECBY[q.s].name)}</span><span class="num">${i+1} of ${RUN.ids.length}</span></div><div class="qtext">${fmtQ(q.q)}</div><div class="opts">`;
  o.forEach((x,j)=>{const cls=ans===undefined?"":x.i===q.a?"right":ans===x.i?"wrong":"dim";h+=`<button class="opt ${cls}" data-j="${j}" ${ans!==undefined?"disabled":""}><span class="L">${L[j]}</span><span class="ot">${esc(x.t)}</span></button>`});
  h+=`</div>`;
  if(ans!==undefined){const ok=ans===q.a,cs=ST.cons[q.c+":"+q.cn];h+=fb(q,ok,L[o.findIndex(x=>x.i===q.a)],cs)+`<div class="actionbar"><button class="btn" id="nx">${i===RUN.ids.length-1?"See results":"Next question"}</button></div>`}
@@ -291,7 +312,7 @@ function examView(){const c=course(),E=curExam();if(!E){const past=ST.exams.filt
  let h=`<h2>Practice exam</h2><p class="lead">${c.exam.n} questions${c.blueprint?" in the same order and chapter mix as Canvas Practice Exam 4, which draws from the same pools as the real final":" in the real exam's mix ("+c.sections.filter(s=>s.w).map(s=>esc(s.short||s.name)+" "+s.w).join(", ")+")"}. You see the answer and explanation after each question. Each new exam prefers questions you have not had before.</p><p class="note">Real exam: ${esc(c.exam.desc)}.</p><div class="btns"><button class="btn" id="ns">Start practice exam</button></div>`;
  if(past.length){h+=`<div class="sec-title">Past practice exams</div><div class="list">`;past.slice().reverse().forEach(e=>{const ok=e.ids.filter(id=>e.ans[id]===QBY[id].a).length,p=ok/e.ids.length;h+=`<div class="rowi"><div><div class="t">${new Date(e.start).toLocaleDateString(undefined,{month:"short",day:"numeric"})} · ${new Date(e.start).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}</div><div class="s">${Object.keys(e.ans).length} of ${e.ids.length} answered</div></div><div class="r">${ok}/${e.ids.length}<small>${Math.round(p*100)}%</small></div></div>`});h+=`</div>`}return h}
  const q=QBY[E.ids[E.idx]],given=E.ans[q.id],ord=E.opts[q.id],nright=E.ids.filter(id=>E.ans[id]===QBY[id].a).length,answered=Object.keys(E.ans).length;
- let h=`<div class="qmeta"><span>Practice exam · ${esc(SECBY[q.s].name)}</span><span class="num">${nright} right of ${answered}</span></div><div class="dots">${E.ids.map((id,i)=>`<button data-g="${i}" aria-label="Question ${i+1}" class="${E.ans[id]===undefined?"":E.ans[id]===QBY[id].a?"ok":"no"} ${i===E.idx?"cur":""}">${i+1}</button>`).join("")}</div><p class="qtext">${esc(q.q)}</p><div class="opts">`;
+ let h=`<div class="qmeta"><span>Practice exam · ${esc(SECBY[q.s].name)}</span><span class="num">${nright} right of ${answered}</span></div><div class="dots">${E.ids.map((id,i)=>`<button data-g="${i}" aria-label="Question ${i+1}" class="${E.ans[id]===undefined?"":E.ans[id]===QBY[id].a?"ok":"no"} ${i===E.idx?"cur":""}">${i+1}</button>`).join("")}</div><div class="qtext">${fmtQ(q.q)}</div><div class="opts">`;
  ord.forEach((oi,j)=>{const cls=given===undefined?"":oi===q.a?"right":given===oi?"wrong":"dim";h+=`<button class="opt ${cls}" data-o="${oi}" ${given!==undefined?"disabled":""}><span class="L">${L[j]}</span><span class="ot">${esc(q.o[oi])}</span></button>`});
  h+=`</div>`;if(given!==undefined)h+=fb(q,given===q.a,L[ord.indexOf(q.a)],null);
  if(PEND==="finish"||PEND==="quit")h+=`<div class="confirm">${PEND==="finish"?(E.ids.length-answered)+" questions are unanswered. Finish anyway?":"End this practice exam? Answers you gave still count toward your progress."}<button class="btn sm" id="yes">${PEND==="finish"?"Finish":"End exam"}</button><button class="btn sm quiet" id="no">Keep going</button></div>`;
@@ -315,4 +336,4 @@ function missView(){const c=course();const L2=QS.filter(q=>q.c===c.id&&ST.recs[q
 
 const n0=localStorage.getItem("fin_name");if(n0)login(n0);else render();
 </script>
-<div id="upd" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;padding:12px 14px;border-radius:12px;background:#111;color:#fff;font:600 15px/1.4 system-ui">New questions were added. <button onclick="location.reload()" style="margin-left:8px;font:700 14px system-ui;padding:8px 12px;border-radius:8px;border:0;background:#fff;color:#111">Reload</button> <span style="font-weight:400;opacity:.8">Your progress is saved.</span></div><script>(function(){const B="9fe9816af7d5";let s=false;async function c(){if(s)return;try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const B="([0-9a-f]+)"/);if(m&&m[1]!==B){s=true;document.getElementById("upd").style.display="block"}}catch(e){}}setInterval(c,180000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)c()})})();</script></body></html>
+<div id="upd" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;padding:12px 14px;border-radius:12px;background:#111;color:#fff;font:600 15px/1.4 system-ui">New questions were added. <button onclick="location.reload()" style="margin-left:8px;font:700 14px system-ui;padding:8px 12px;border-radius:8px;border:0;background:#fff;color:#111">Reload</button> <span style="font-weight:400;opacity:.8">Your progress is saved.</span></div><script>(function(){const B="7a4af33cabd3";let s=false;async function c(){if(s)return;try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const B="([0-9a-f]+)"/);if(m&&m[1]!==B){s=true;document.getElementById("upd").style.display="block"}}catch(e){}}setInterval(c,180000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)c()})})();</script></body></html>
