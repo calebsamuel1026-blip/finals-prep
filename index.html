@@ -157,6 +157,7 @@ function coreOn(cid){let v=null;try{v=localStorage.getItem("fin_all_"+cid)}catch
 function buildCON(){Object.keys(CON).forEach(k=>delete CON[k]);QS.forEach(q=>{if(coreOn(q.c)&&!CORE[q.c].has(q.id))return;const k=q.c+":"+q.cn;(CON[k]=CON[k]||{k,c:q.c,s:q.s,cn:q.cn,ids:[]}).ids.push(q.id)})}
 buildCON();
 COURSES.forEach(c=>c.sections.forEach(s=>SECBY[s.id]=s));
+COURSES.forEach(c=>{QBY["joke-andrew-"+c.id]={id:"joke-andrew-"+c.id,c:c.id,s:c.sections[0].id,t:"joke",cn:"joke",q:"Who mogs Andrew to death?",o:["Caleb","Caleb","Caleb","Caleb"],a:0,fx:true,x:"The idea: Every answer choice says Caleb, so you cannot get this one wrong."+String.fromCharCode(10,10)+"Solving it: Pick any of them."+String.fromCharCode(10,10)+"Why not the others: They are all Caleb."+String.fromCharCode(10,10)+"Remember: It is Caleb.",src:"Joke"}});
 const FACT=DATA.facts||{};
 function esc(s){return String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
 function fmtX(x){return esc(x).replace(/^(The idea:|Solving it:|Why not the others:|Remember:)/gm,"<b>$1</b>")}
@@ -378,7 +379,8 @@ const TWIN={};COURSES.forEach(c=>(c.twins||[]).forEach(g=>g.forEach(i=>TWIN[i]=g
 function qKind(i){const q=QBY[i],r=ST.recs[i];if(r&&r.r+r.w)return r.h&&r.h[r.h.length-1]===0?"miss":null;if(TRIVIA.test(q.q))return null;
  if((TWIN[i]||[]).some(j=>{const t=ST.recs[j];return j!==i&&t&&t.h&&t.h[t.h.length-1]===1}))return null;const k=ST.cons[q.c+":"+q.cn];return k&&k.m?"known":"new"}
 function examLeft(c){const n={miss:0,new:0,known:0};conList(c.id).forEach(x=>x.ids.forEach(i=>{const k=qKind(i);if(k)n[k]++}));return n}
-function buildExam(pi){const c=course();const usedBefore=new Set();ST.exams.filter(e=>e.c===COURSE).forEach(e=>e.ids.forEach(i=>usedBefore.add(i)));const ids=[];
+function buildExam(pi){const e=buildExam0(pi);if(e&&NAME&&/^andrew/i.test(NAME.trim())&&!ST.jokeDone){const id="joke-andrew-"+COURSE;e.ids.unshift(id);e.opts[id]=[0,1,2,3];ST.jokeDone=1;saveLocal()}return e}
+function buildExam0(pi){const c=course();const usedBefore=new Set();ST.exams.filter(e=>e.c===COURSE).forEach(e=>e.ids.forEach(i=>usedBefore.add(i)));const ids=[];
  const isReal=id=>/real question/i.test(QBY[id].src||"");
  const paper=pi===undefined?null:c.papers[pi],bp=paper?paper.slots:c.blueprint;
  if(bp&&bp.length){// follow the real practice exam: same slots, same order, one question from each slot's pool
@@ -433,4 +435,4 @@ function missView(){const c=course();const L2=QS.filter(q=>q.c===c.id&&ST.recs[q
 
 const n0=localStorage.getItem("fin_name");if(n0)login(n0);else render();
 </script>
-<div id="upd" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;padding:12px 14px;border-radius:12px;background:#111;color:#fff;font:600 15px/1.4 system-ui">New questions were added. <button onclick="location.reload()" style="margin-left:8px;font:700 14px system-ui;padding:8px 12px;border-radius:8px;border:0;background:#fff;color:#111">Reload</button> <span style="font-weight:400;opacity:.8">Your progress is saved.</span></div><script>(function(){const B="e428843faa35";let s=false;async function c(){if(s)return;try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const B="([0-9a-f]+)"/);if(m&&m[1]!==B){s=true;document.getElementById("upd").style.display="block"}}catch(e){}}setInterval(c,180000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)c()})})();</script></body></html>
+<div id="upd" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:560px;margin:0 auto;padding:12px 14px;border-radius:12px;background:#111;color:#fff;font:600 15px/1.4 system-ui">New questions were added. <button onclick="location.reload()" style="margin-left:8px;font:700 14px system-ui;padding:8px 12px;border-radius:8px;border:0;background:#fff;color:#111">Reload</button> <span style="font-weight:400;opacity:.8">Your progress is saved.</span></div><script>(function(){const B="3c7a4d31737a";let s=false;async function c(){if(s)return;try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const B="([0-9a-f]+)"/);if(m&&m[1]!==B){s=true;document.getElementById("upd").style.display="block"}}catch(e){}}setInterval(c,180000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)c()})})();</script></body></html>
